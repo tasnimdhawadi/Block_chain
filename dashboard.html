@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blockchain Dashboard</title>
+<style>
+  :root {
+    --bg:     #0a0e1a;
+    --bg2:    #111827;
+    --bg3:    #1a2235;
+    --border: rgba(99,179,237,0.15);
+    --accent: #63b3ed;
+    --accent2:#9f7aea;
+    --green:  #68d391;
+    --red:    #fc8181;
+    --yellow: #f6e05e;
+    --text:   #e2e8f0;
+    --muted:  #718096;
+    --font:   'Courier New', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); min-height: 100vh; }
+
+  header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 1rem 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  header h1 { font-size: 1.1rem; color: var(--accent); letter-spacing: 2px; }
+  .badge {
+    font-size: 0.65rem;
+    padding: 2px 8px;
+    border-radius: 12px;
+    background: rgba(99,179,237,0.15);
+    color: var(--accent);
+    border: 1px solid var(--border);
+    letter-spacing: 1px;
+  }
+  .badge.green { background: rgba(104,211,145,0.15); color: var(--green); border-color: rgba(104,211,145,0.3); }
+  .badge.red   { background: rgba(252,129,129,0.15); color: var(--red);   border-color: rgba(252,129,129,0.3); }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    min-height: calc(100vh - 57px);
+  }
+
+  /* ── Sidebar ── */
+  aside {
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    padding: 1.5rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+  .sidebar-section h3 {
+    font-size: 0.65rem;
+    letter-spacing: 2px;
+    color: var(--muted);
+    margin-bottom: 0.75rem;
+    text-transform: uppercase;
+  }
+  .stat-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
+  .stat-row .label { font-size: 0.75rem; color: var(--muted); }
+  .stat-row .val   { font-size: 0.85rem; color: var(--text);  font-weight: bold; }
+  .val.good { color: var(--green); }
+  .val.bad  { color: var(--red); }
+
+  .wallet-row {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.6rem 0.8rem;
+    margin-bottom: 0.5rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .wallet-row .addr { font-size: 0.75rem; color: var(--accent); }
+  .wallet-row .bal  { font-size: 0.8rem;  color: var(--green);  }
+
+  /* ── Main ── */
+  main { padding: 1.5rem 2rem; overflow-y: auto; }
+
+  .tabs {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 0.75rem;
+  }
+  .tab {
+    padding: 6px 16px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    letter-spacing: 1px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font);
+    transition: all .2s;
+  }
+  .tab:hover  { color: var(--text); border-color: var(--border); }
+  .tab.active { background: rgba(99,179,237,0.1); color: var(--accent); border-color: var(--border); }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ── Blocks ── */
+  .block-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    cursor: pointer;
+    transition: border-color .2s;
+  }
+  .block-card:hover { border-color: var(--accent); }
+  .block-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; }
+  .block-index  { color: var(--accent2); font-size: 0.85rem; font-weight: bold; }
+  .block-hash   { font-size: 0.65rem; color: var(--muted); word-break: break-all; }
+  .block-meta   { display: flex; gap: 1.5rem; font-size: 0.7rem; color: var(--muted); margin-bottom: 0.75rem; }
+  .block-meta span { color: var(--text); }
+
+  /* ── Chain viz ── */
+  .chain-viz {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    overflow-x: auto;
+    padding: 1rem 0 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .chain-block {
+    flex-shrink: 0;
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.6rem 1rem;
+    font-size: 0.65rem;
+    text-align: center;
+    min-width: 120px;
+    cursor: pointer;
+    transition: all .2s;
+    position: relative;
+  }
+  .chain-block:hover { border-color: var(--accent); background: rgba(99,179,237,0.05); }
+  .chain-block.genesis { border-color: var(--yellow); }
+  .chain-block .cb-idx  { color: var(--accent2); font-weight: bold; font-size: 0.7rem; margin-bottom: 2px; }
+  .chain-block .cb-hash { color: var(--muted); font-size: 0.55rem; word-break: break-all; }
+  .chain-block .cb-tx   { color: var(--green); font-size: 0.6rem; margin-top: 4px; }
+  .chain-arrow {
+    flex-shrink: 0;
+    color: var(--border);
+    font-size: 1.2rem;
+    padding: 0 4px;
+  }
+
+  /* ── Transactions ── */
+  .tx-row {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.75rem 1rem;
+    margin-bottom: 0.5rem;
+    display: grid;
+    grid-template-columns: 1fr 1fr auto 1fr;
+    align-items: center;
+    gap: 1rem;
+    font-size: 0.75rem;
+  }
+  .tx-sender   { color: var(--accent); }
+  .tx-receiver { color: var(--accent2); }
+  .tx-amount   { color: var(--green); font-weight: bold; text-align: center; }
+  .tx-data     { color: var(--muted); font-size: 0.65rem; text-align: right; }
+  .arrow-mid   { color: var(--muted); text-align: center; }
+
+  /* ── Form ── */
+  .form-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .form-card h3 { font-size: 0.75rem; letter-spacing: 1px; color: var(--accent); margin-bottom: 1rem; }
+  .form-row { display: flex; gap: 0.75rem; margin-bottom: 0.75rem; flex-wrap: wrap; }
+  .form-row label { font-size: 0.65rem; color: var(--muted); display: block; margin-bottom: 4px; }
+  .form-row input, .form-row select {
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-family: var(--font);
+    font-size: 0.75rem;
+    width: 100%;
+  }
+  .form-row input:focus, .form-row select:focus { outline: none; border-color: var(--accent); }
+  .field { flex: 1; min-width: 120px; }
+  .btn {
+    padding: 8px 20px;
+    border-radius: 4px;
+    border: 1px solid var(--accent);
+    background: rgba(99,179,237,0.1);
+    color: var(--accent);
+    font-family: var(--font);
+    font-size: 0.75rem;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all .2s;
+  }
+  .btn:hover { background: rgba(99,179,237,0.2); }
+  .btn.green { border-color: var(--green); color: var(--green); background: rgba(104,211,145,0.1); }
+  .btn.green:hover { background: rgba(104,211,145,0.2); }
+
+  .log {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.75rem 1rem;
+    font-size: 0.7rem;
+    max-height: 140px;
+    overflow-y: auto;
+    margin-top: 0.75rem;
+  }
+  .log-line { margin-bottom: 2px; }
+  .log-line.ok  { color: var(--green); }
+  .log-line.err { color: var(--red); }
+  .log-line.info{ color: var(--accent); }
+
+  /* ── Contracts ── */
+  .contract-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+  .contract-name { color: var(--accent2); font-size: 0.85rem; font-weight: bold; margin-bottom: 0.75rem; }
+  .state-tree { font-size: 0.65rem; white-space: pre-wrap; color: var(--muted); background: var(--bg); padding: 0.5rem; border-radius: 4px; max-height: 200px; overflow-y: auto; }
+  .state-tree .key { color: var(--accent); }
+  .state-tree .val { color: var(--green); }
+
+  .section-title { font-size: 0.7rem; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; margin-bottom: 1rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>⛓  BLOCKCHAIN DASHBOARD</h1>
+  <span class="badge green" id="status-badge">● VALID</span>
+  <span class="badge" id="blocks-badge">0 BLOCKS</span>
+  <span class="badge" id="pending-badge">0 PENDING</span>
+  <span style="margin-left:auto;font-size:0.65rem;color:var(--muted)" id="clock"></span>
+</header>
+
+<div class="layout">
+<aside>
+  <div class="sidebar-section">
+    <h3>Réseau</h3>
+    <div class="stat-row"><span class="label">Blocs</span>       <span class="val" id="s-blocks">—</span></div>
+    <div class="stat-row"><span class="label">Transactions</span><span class="val" id="s-txs">—</span></div>
+    <div class="stat-row"><span class="label">Difficulté</span>  <span class="val" id="s-diff">—</span></div>
+    <div class="stat-row"><span class="label">En attente</span>  <span class="val" id="s-pending">—</span></div>
+    <div class="stat-row"><span class="label">Récompense</span>  <span class="val" id="s-reward">—</span></div>
+    <div class="stat-row"><span class="label">Intégrité</span>   <span class="val" id="s-valid">—</span></div>
+  </div>
+
+  <div class="sidebar-section">
+    <h3>Portefeuilles</h3>
+    <div id="wallets-list"></div>
+  </div>
+
+  <div class="sidebar-section">
+    <h3>Actions rapides</h3>
+    <button class="btn" style="width:100%;margin-bottom:8px" onclick="quickMine()">⛏ Miner un bloc</button>
+    <button class="btn" style="width:100%;margin-bottom:8px" onclick="refreshAll()">↻ Rafraîchir</button>
+  </div>
+</aside>
+
+<main>
+  <div class="tabs">
+    <button class="tab active" onclick="showTab('chain')">⛓ Chaîne</button>
+    <button class="tab"        onclick="showTab('blocks')">📦 Blocs</button>
+    <button class="tab"        onclick="showTab('tx')">💸 Transactions</button>
+    <button class="tab"        onclick="showTab('contracts')">📜 Contrats</button>
+    <button class="tab"        onclick="showTab('send')">➤ Envoyer</button>
+  </div>
+
+  <!-- CHAÎNE -->
+  <div id="panel-chain" class="panel active">
+    <div class="section-title">Visualisation de la chaîne</div>
+    <div class="chain-viz" id="chain-viz"></div>
+    <div class="section-title">Tous les blocs</div>
+    <div id="blocks-list"></div>
+  </div>
+
+  <!-- BLOCS -->
+  <div id="panel-blocks" class="panel">
+    <div class="section-title">Détail des blocs</div>
+    <div id="blocks-detail"></div>
+  </div>
+
+  <!-- TRANSACTIONS -->
+  <div id="panel-tx" class="panel">
+    <div class="section-title">Historique des transactions</div>
+    <div id="tx-list"></div>
+  </div>
+
+  <!-- CONTRATS -->
+  <div id="panel-contracts" class="panel">
+    <div class="section-title">Smart Contracts déployés</div>
+    <div id="contracts-list"></div>
+  </div>
+
+  <!-- ENVOYER -->
+  <div id="panel-send" class="panel">
+    <div class="form-card">
+      <h3>➤ NOUVELLE TRANSACTION</h3>
+      <div class="form-row">
+        <div class="field"><label>Expéditeur</label>
+          <select id="tx-sender">
+            <option>Alice</option><option>Bob</option><option>Charlie</option><option>Miner</option>
+          </select></div>
+        <div class="field"><label>Destinataire</label>
+          <select id="tx-receiver">
+            <option>Bob</option><option>Alice</option><option>Charlie</option><option>Miner</option>
+          </select></div>
+        <div class="field"><label>Montant (ETH)</label>
+          <input type="number" id="tx-amount" value="10" min="1"></div>
+        <div class="field"><label>Note</label>
+          <input type="text" id="tx-data" value="Paiement" placeholder="Optionnel"></div>
+      </div>
+      <div style="display:flex;gap:0.75rem;align-items:center">
+        <button class="btn" onclick="sendTx()">Envoyer →</button>
+        <button class="btn green" onclick="quickMine()">⛏ + Miner</button>
+      </div>
+      <div class="log" id="tx-log"><div class="log-line info">// Console prête</div></div>
+    </div>
+
+    <div class="form-card">
+      <h3>📜 APPEL SMART CONTRACT</h3>
+      <div class="form-row">
+        <div class="field"><label>Contrat</label>
+          <select id="c-name">
+            <option>SimpleStorage</option><option>Token</option><option>Voting</option>
+          </select></div>
+        <div class="field"><label>Méthode</label>
+          <input type="text" id="c-method" value="getStoredValue"></div>
+        <div class="field"><label>Appelant</label>
+          <input type="text" id="c-caller" value="Alice"></div>
+      </div>
+      <div class="form-row">
+        <div class="field" style="flex:2"><label>Arguments JSON  (ex: {"key":"color","value":"red"})</label>
+          <input type="text" id="c-args" placeholder='{"key":"x","value":"y"}'></div>
+      </div>
+      <button class="btn" onclick="callContract()">Appeler →</button>
+      <div class="log" id="c-log"><div class="log-line info">// Console prête</div></div>
+    </div>
+  </div>
+</main>
+</div>
+
+<script>
+const API = 'http://localhost:3000';
+
+// ── Utilitaires ──────────────────────────────────────────────────────────────
+function showTab(name) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  event.target.classList.add('active');
+  if (name === 'chain' || name === 'blocks') renderChain();
+  if (name === 'tx')        renderTx();
+  if (name === 'contracts') renderContracts();
+}
+
+async function api(endpoint, opts = {}) {
+  const r = await fetch(API + endpoint, {
+    headers: { 'Content-Type': 'application/json' },
+    ...opts,
+  });
+  return r.json();
+}
+
+function log(elId, msg, type = 'info') {
+  const el = document.getElementById(elId);
+  const d = document.createElement('div');
+  d.className = 'log-line ' + type;
+  d.textContent = `[${new Date().toLocaleTimeString()}]  ${msg}`;
+  el.prepend(d);
+}
+
+function shortHash(h) { return h ? h.slice(0, 12) + '...' : '—'; }
+function ts(t) { return new Date(t).toLocaleString('fr-FR'); }
+
+// ── Summary ──────────────────────────────────────────────────────────────────
+async function loadSummary() {
+  try {
+    const { summary } = await api('/summary');
+    document.getElementById('s-blocks').textContent  = summary.totalBlocks;
+    document.getElementById('s-txs').textContent     = summary.totalTxs;
+    document.getElementById('s-diff').textContent    = summary.difficulty;
+    document.getElementById('s-pending').textContent = summary.pendingTxs;
+    document.getElementById('s-reward').textContent  = summary.miningReward + ' ETH';
+    const v = summary.isValid;
+    document.getElementById('s-valid').textContent   = v ? '✅ OUI' : '❌ NON';
+    document.getElementById('s-valid').className     = 'val ' + (v ? 'good' : 'bad');
+    document.getElementById('blocks-badge').textContent  = summary.totalBlocks + ' BLOCKS';
+    document.getElementById('pending-badge').textContent = summary.pendingTxs + ' PENDING';
+    document.getElementById('status-badge').textContent  = v ? '● VALID' : '● INVALID';
+    document.getElementById('status-badge').className    = 'badge ' + (v ? 'green' : 'red');
+
+    // Wallets
+    const wl = document.getElementById('wallets-list');
+    wl.innerHTML = '';
+    Object.entries(summary.balances).forEach(([addr, bal]) => {
+      wl.innerHTML += `<div class="wallet-row"><span class="addr">${addr}</span><span class="bal">${bal} ETH</span></div>`;
+    });
+  } catch (e) {
+    document.getElementById('s-blocks').textContent = 'API hors ligne';
+  }
+}
+
+// ── Chain Visualisation ──────────────────────────────────────────────────────
+async function renderChain() {
+  const { chain } = await api('/chain');
+
+  // Visualisation horizontale
+  const viz = document.getElementById('chain-viz');
+  viz.innerHTML = '';
+  chain.forEach((b, i) => {
+    if (i > 0) viz.innerHTML += '<div class="chain-arrow">→</div>';
+    viz.innerHTML += `
+      <div class="chain-block ${i === 0 ? 'genesis' : ''}" title="Cliquer pour détails">
+        <div class="cb-idx">#${b.index} ${i === 0 ? '(Genesis)' : ''}</div>
+        <div class="cb-hash">${shortHash(b.hash)}</div>
+        <div class="cb-tx">${b.transactions.length} tx</div>
+      </div>`;
+  });
+
+  // Liste résumée
+  const bl = document.getElementById('blocks-list');
+  bl.innerHTML = '';
+  [...chain].reverse().forEach(b => {
+    bl.innerHTML += `
+      <div class="block-card">
+        <div class="block-header">
+          <span class="block-index">Block #${b.index} ${b.index === 0 ? '— GENESIS' : ''}</span>
+          <span class="badge">${b.transactions.length} tx</span>
+        </div>
+        <div class="block-meta">
+          <span>Nonce: <span>${b.nonce}</span></span>
+          <span>Difficulté: <span>${b.difficulty}</span></span>
+          <span>${ts(b.timestamp)}</span>
+        </div>
+        <div class="block-hash">🔑 ${b.hash}</div>
+        <div class="block-hash" style="margin-top:2px;color:#555">← ${b.previousHash}</div>
+      </div>`;
+  });
+
+  // Panel blocs
+  const bd = document.getElementById('blocks-detail');
+  bd.innerHTML = '';
+  [...chain].reverse().forEach(b => {
+    const txHtml = b.transactions.map(tx => `
+      <div class="tx-row">
+        <span class="tx-sender">${tx.sender}</span>
+        <span class="arrow-mid">→</span>
+        <span class="tx-receiver">${tx.receiver}</span>
+        <span class="tx-amount">${tx.amount} ETH</span>
+        <span class="tx-data">${tx.data || ''}</span>
+      </div>`).join('');
+    bd.innerHTML += `
+      <div class="block-card">
+        <div class="block-header">
+          <span class="block-index">Block #${b.index}</span>
+          <span class="badge">${b.transactions.length} transactions</span>
+        </div>
+        <div class="block-meta">
+          <span>Nonce: <span>${b.nonce}</span></span>
+          <span>Difficulté: <span>${'*'.repeat(b.difficulty)}</span></span>
+          <span>${ts(b.timestamp)}</span>
+        </div>
+        <div class="block-hash">Hash: ${b.hash}</div>
+        <div class="block-hash" style="margin-top:2px">Prev: ${b.previousHash}</div>
+        <div style="margin-top:0.75rem">${txHtml}</div>
+      </div>`;
+  });
+}
+
+// ── Transactions ──────────────────────────────────────────────────────────────
+async function renderTx() {
+  const { chain } = await api('/chain');
+  const txl = document.getElementById('tx-list');
+  txl.innerHTML = '';
+  const allTx = chain.flatMap(b => b.transactions.map(tx => ({ ...tx, blockIndex: b.index })));
+  allTx.reverse().forEach(tx => {
+    txl.innerHTML += `
+      <div class="tx-row">
+        <span class="tx-sender">${tx.sender}</span>
+        <span class="arrow-mid">→</span>
+        <span class="tx-receiver">${tx.receiver}</span>
+        <span class="tx-amount">${tx.amount} ETH</span>
+        <span class="tx-data">Bloc #${tx.blockIndex} · ${tx.data || ''}</span>
+      </div>`;
+  });
+}
+
+// ── Contracts ─────────────────────────────────────────────────────────────────
+async function renderContracts() {
+  const { contracts } = await api('/contracts');
+  const cl = document.getElementById('contracts-list');
+  cl.innerHTML = '';
+  contracts.forEach(c => {
+    const stateStr = JSON.stringify(c.state, null, 2)
+      .replace(/"([^"]+)":/g, '<span class="key">"$1":</span>')
+      .replace(/: "([^"]+)"/g, ': <span class="val">"$1"</span>')
+      .replace(/: (\d+)/g, ': <span class="val">$1</span>');
+    cl.innerHTML += `
+      <div class="contract-card">
+        <div class="contract-name">📜 ${c.name}  <span class="badge">${c.calls} appels</span></div>
+        <div class="state-tree">${stateStr}</div>
+      </div>`;
+  });
+}
+
+// ── Actions ──────────────────────────────────────────────────────────────────
+async function sendTx() {
+  const body = {
+    sender:   document.getElementById('tx-sender').value,
+    receiver: document.getElementById('tx-receiver').value,
+    amount:   Number(document.getElementById('tx-amount').value),
+    data:     document.getElementById('tx-data').value,
+  };
+  try {
+    const r = await api('/transaction', { method: 'POST', body: JSON.stringify(body) });
+    if (r.error) throw new Error(r.error);
+    log('tx-log', `✓ Transaction créée : ${body.sender} → ${body.receiver}  ${body.amount} ETH  [id: ${r.transaction.id}]`, 'ok');
+    refreshAll();
+  } catch (e) {
+    log('tx-log', '✗ ' + e.message, 'err');
+  }
+}
+
+async function quickMine() {
+  try {
+    const r = await api('/mine', { method: 'POST', body: JSON.stringify({ miner: 'Miner' }) });
+    if (r.error) throw new Error(r.error);
+    log('tx-log', `✓ Bloc #${r.block.index} miné ! nonce=${r.mining.nonce} temps=${r.mining.timeMs}ms`, 'ok');
+    refreshAll();
+    renderChain();
+  } catch (e) {
+    log('tx-log', '✗ ' + e.message, 'err');
+  }
+}
+
+async function callContract() {
+  const name   = document.getElementById('c-name').value;
+  const method = document.getElementById('c-method').value;
+  const caller = document.getElementById('c-caller').value;
+  const argsRaw = document.getElementById('c-args').value;
+  let args = {};
+  try { args = argsRaw ? JSON.parse(argsRaw) : {}; } catch { log('c-log', '✗ JSON invalide', 'err'); return; }
+
+  try {
+    const r = await api('/contract/call', {
+      method: 'POST',
+      body: JSON.stringify({ contract: name, method, args, caller }),
+    });
+    if (r.error) throw new Error(r.error);
+    log('c-log', `✓ ${name}.${method}() → ${JSON.stringify(r.result)}`, 'ok');
+    renderContracts();
+  } catch (e) {
+    log('c-log', '✗ ' + e.message, 'err');
+  }
+}
+
+async function refreshAll() {
+  await loadSummary();
+}
+
+// ── Clock ────────────────────────────────────────────────────────────────────
+setInterval(() => {
+  document.getElementById('clock').textContent = new Date().toLocaleTimeString('fr-FR');
+}, 1000);
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+(async () => {
+  await refreshAll();
+  await renderChain();
+  setInterval(refreshAll, 5000);  // auto-refresh toutes les 5 secondes
+})();
+</script>
+</body>
+</html>
